@@ -1,0 +1,206 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── ENUMS ───────────────────────────────────────────────────────────────────
+
+enum FlowLevel {
+  NONE
+  SPOTTING
+  LIGHT
+  MODERATE
+  HEAVY
+}
+
+enum FertilityIntent {
+  TRACKING_ONLY
+  TRYING_TO_CONCEIVE
+  AVOIDING_PREGNANCY
+}
+
+enum TestStatus {
+  ORDERED
+  SAMPLE_COLLECTED
+  PROCESSING
+  RESULTS_READY
+  CANCELLED
+}
+
+enum TestType {
+  HORMONE_PANEL
+  HPV_SCREENING
+  PCOS_MARKERS
+  THYROID_PANEL
+  VITAMIN_PANEL
+  STI_SCREENING
+  CUSTOM
+}
+
+enum InsightType {
+  PATTERN
+  PREDICTION
+  EDUCATION
+  ALERT
+}
+
+enum ConfidenceLevel {
+  LOW
+  MODERATE
+  HIGH
+}
+
+// ─── MODELS ──────────────────────────────────────────────────────────────────
+
+model User {
+  id              String    @id @default(uuid())
+  name            String
+  email           String    @unique
+  passwordHash    String    @map("password_hash")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  lastLogin       DateTime? @map("last_login")
+  consentVersion  String    @default("1.0") @map("consent_version")
+  consentGivenAt  DateTime  @default(now()) @map("consent_given_at")
+  locale          String    @default("en-IN")
+  timezone        String    @default("Asia/Kolkata")
+  isActive        Boolean   @default(true) @map("is_active")
+  deletedAt       DateTime? @map("deleted_at")
+
+  cycleProfile    CycleProfile?
+  cycles          Cycle[]
+  dailyLogs       DailyLog[]
+  insights        Insight[]
+  diagnosticTests DiagnosticTest[]
+  refreshTokens   RefreshToken[]
+  dataExports     DataExport[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  revokedAt DateTime? @map("revoked_at")
+  userAgent String?  @map("user_agent")
+  ipAddress String?  @map("ip_address")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model CycleProfile {
+  id              String          @id @default(uuid())
+  userId          String          @unique @map("user_id")
+  avgCycleLength  Int             @default(28) @map("avg_cycle_length")
+  avgPeriodLength Int             @default(5) @map("avg_period_length")
+  fertilityIntent FertilityIntent @default(TRACKING_ONLY) @map("fertility_intent")
+  firstPeriodDate DateTime?       @map("first_period_date")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("cycle_profiles")
+}
+
+model Cycle {
+  id              String    @id @default(uuid())
+  userId          String    @map("user_id")
+  startDate       DateTime  @map("start_date")
+  endDate         DateTime? @map("end_date")
+  cycleLength     Int?      @map("cycle_length")
+  isPredicted     Boolean   @default(false) @map("is_predicted")
+  confidenceScore Float?    @map("confidence_score") // 0.0 – 1.0
+  notes           String?
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startDate])
+  @@map("cycles")
+}
+
+model DailyLog {
+  id               String    @id @default(uuid())
+  userId           String    @map("user_id")
+  date             DateTime  @db.Date
+  energy           Int?      // 1–5
+  pain             Int?      // 1–5
+  flow             FlowLevel @default(NONE)
+  emotions         String[]  // e.g. ["calm", "anxious"]
+  physicalSymptoms String[]  @map("physical_symptoms") // e.g. ["cramps", "bloating"]
+  notes            String?
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date])
+  @@map("daily_logs")
+}
+
+model Insight {
+  id              String          @id @default(uuid())
+  userId          String          @map("user_id")
+  type            InsightType
+  title           String
+  description     String
+  confidenceLevel ConfidenceLevel @default(MODERATE) @map("confidence_level")
+  cyclesAnalyzed  Int             @default(1) @map("cycles_analyzed")
+  metadata        Json?           // extra data for front-end display
+  generatedAt     DateTime        @default(now()) @map("generated_at")
+  dismissedAt     DateTime?       @map("dismissed_at")
+  isActive        Boolean         @default(true) @map("is_active")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, generatedAt])
+  @@map("insights")
+}
+
+model DiagnosticTest {
+  id             String     @id @default(uuid())
+  userId         String     @map("user_id")
+  testType       TestType   @map("test_type")
+  status         TestStatus @default(ORDERED)
+  orderedAt      DateTime   @default(now()) @map("ordered_at")
+  collectedAt    DateTime?  @map("collected_at")
+  processedAt    DateTime?  @map("processed_at")
+  resultsAt      DateTime?  @map("results_at")
+  resultSummary  String?    @map("result_summary")
+  reportUrl      String?    @map("report_url") // signed S3 URL
+  rawMarkers     Json?      @map("raw_markers") // { FSH: 7.2, LH: 6.1, ... }
+  externalTestId String?    @map("external_test_id") // lab partner's ID
+  labName        String?    @map("lab_name")
+  labWebhookHash String?    @map("lab_webhook_hash") // verify webhook origin
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("diagnostic_tests")
+}
+
+model DataExport {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  status      String    @default("pending") // pending | ready | expired
+  fileUrl     String?   @map("file_url")
+  requestedAt DateTime  @default(now()) @map("requested_at")
+  completedAt DateTime? @map("completed_at")
+  expiresAt   DateTime? @map("expires_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("data_exports")
+}
