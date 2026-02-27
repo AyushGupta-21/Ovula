@@ -1,0 +1,10 @@
+const router = require('express').Router();
+const { verifyAccessToken } = require('../middleware/auth');
+const ctrl = require('../controllers/consult.controller');
+router.get('/doctors',               ctrl.listDoctors);
+router.get('/doctors/:id/slots',     ctrl.getSlots);
+router.use(verifyAccessToken);
+router.post('/appointments',         ctrl.book);
+router.get('/appointments',          ctrl.getAppointments);
+router.patch('/appointments/:id/cancel', ctrl.cancel);
+module.exports = router;

@@ -1,0 +1,10 @@
+const router = require('express').Router();
+const { verifyAccessToken } = require('../middleware/auth');
+const ctrl = require('../controllers/shop.controller');
+router.get('/kits', ctrl.listKits);
+router.use(verifyAccessToken);
+router.get('/orders',           ctrl.getOrders);
+router.post('/orders',          ctrl.createOrder);
+router.get('/orders/:id',       ctrl.getOrder);
+router.patch('/orders/:id/cancel', ctrl.cancelOrder);
+module.exports = router;

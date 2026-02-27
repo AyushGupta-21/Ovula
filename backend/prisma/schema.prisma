@@ -1,0 +1,180 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  passwordHash  String
+  langCode      String    @default("en")
+  cycleLength   Int       @default(28)
+  periodLength  Int       @default(5)
+  dob           DateTime?
+  avatarUrl     String?
+  notifPeriod   Boolean   @default(true)
+  notifFertile  Boolean   @default(true)
+  notifOvul     Boolean   @default(false)
+  notifHealth   Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  refreshTokens RefreshToken[]
+  cycleEntries  CycleEntry[]
+  dailyLogs     DailyLog[]
+  orders        TestOrder[]
+  appointments  Appointment[]
+  addresses     Address[]
+
+  @@index([email])
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  revoked   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+}
+
+model CycleEntry {
+  id          String    @id @default(cuid())
+  userId      String
+  startDate   DateTime
+  endDate     DateTime?
+  cycleLength Int?
+  periodDays  Int       @default(5)
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startDate])
+}
+
+model DailyLog {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime @db.Date
+  flow      Int      @default(0)
+  mood      Int      @default(0)
+  symptoms  String[] @default([])
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
+
+model TestOrder {
+  id            String      @id @default(cuid())
+  userId        String
+  kitId         String
+  kitName       String
+  kitPrice      Int
+  quantity      Int         @default(1)
+  status        OrderStatus @default(ORDERED)
+  addressId     String?
+  paymentRef    String?
+  resultData    Json?
+  estimatedDate DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  address Address? @relation(fields: [addressId], references: [id])
+
+  @@index([userId])
+}
+
+enum OrderStatus {
+  ORDERED
+  DISPATCHED
+  DELIVERED
+  COMPLETED
+  CANCELLED
+}
+
+model Appointment {
+  id         String      @id @default(cuid())
+  userId     String
+  doctorId   String
+  doctorName String
+  specialty  String
+  mode       ConsultMode @default(VIDEO)
+  date       DateTime
+  slot       String
+  status     ApptStatus  @default(CONFIRMED)
+  notes      String?
+  fee        Int
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([doctorId, date])
+}
+
+enum ConsultMode {
+  VIDEO
+  IN_CLINIC
+}
+
+enum ApptStatus {
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  phone     String
+  line1     String
+  line2     String?
+  city      String
+  state     String
+  pincode   String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders TestOrder[]
+
+  @@index([userId])
+}
+
+model Article {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  title     String
+  summary   String
+  body      String   @db.Text
+  category  String
+  tag       String
+  readTime  String
+  imageUrl  String?
+  color     String   @default("#E8245E")
+  published Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([category])
+}

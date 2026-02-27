@@ -1,0 +1,10 @@
+const router = require('express').Router();
+const { authLimiter } = require('../middleware/rateLimiter');
+const { verifyAccessToken } = require('../middleware/auth');
+const ctrl = require('../controllers/auth.controller');
+router.post('/register', authLimiter, ctrl.register);
+router.post('/login',    authLimiter, ctrl.login);
+router.post('/refresh',  authLimiter, ctrl.refresh);
+router.post('/logout',   verifyAccessToken, ctrl.logout);
+router.get('/me',        verifyAccessToken, ctrl.me);
+module.exports = router;
